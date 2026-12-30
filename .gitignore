@@ -1,0 +1,7 @@
+/target
+.env*
+!.env.TEMPLATE
+.worktrees
+.DS_Store
+*.log
+/logs

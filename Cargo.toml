@@ -1,0 +1,132 @@
+[workspace]
+resolver = "3"
+members = [
+  "smobot",
+  "smobot-api",
+  "smobot-api-types",
+  "smobot-core",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+# Minimum supported Rust version. Edition 2024 already requires >= 1.85; pin a concrete floor so
+# a dependency (or our own code) quietly raising the bar surfaces as a deliberate bump here.
+rust-version = "1.100"
+publish = false
+
+[workspace.dependencies]
+# Internal crates. Crates nothing depends on yet (e.g. -services, -test-utils) are added here
+# when something first does.
+smobot-api = { path = "smobot-api" }
+smobot-api-types = { path = "smobot-api-types" }
+smobot-core = { path = "smobot-core", features = [] }
+
+# Errors: typed `thiserror` enums in library crates; `anyhow` only in binaries, which have no
+# caller to match on variants.
+anyhow = "1"
+thiserror = "2"
+
+# Allocator. glibc's malloc fragments under the long-running, many-threaded, bursty allocation
+# pattern a service has, and rarely returns freed memory to the OS, so RSS only ever climbs.
+# jemalloc's per-arena caches and decay-based purging keep RSS close to the live heap.
+# `override_allocator_on_supported_platforms` routes the C allocator used by native dependencies
+# (librdkafka, aws-lc-rs, ...) through jemalloc too, not just Rust's `#[global_allocator]`; both
+# features are no-ops where the platform does not support them. 0.6.1 is the minimum: 0.6.0 has
+# no `override_allocator_on_supported_platforms`.
+tikv-jemallocator = {
+  version = "0.6.1",
+  features = [
+    "override_allocator_on_supported_platforms",
+    "unprefixed_malloc_on_supported_platforms",
+  ]
+}
+
+# Async runtime. Library crates take only the features they use; binaries add `full`.
+tokio = { version = "1", default-features = false }
+tokio-util = { version = "0.7", default-features = false }
+
+# Settings: layered TOML files -> environment -> `--set` overrides.
+clap = { version = "4", features = ["derive", "env"] }
+dotenvy = "0.15"
+duration-string = { version = "0.5", features = ["serde"] }
+figment = { version = "0.10", features = ["env", "json", "toml", "yaml"] }
+schemars = { version = "1", features = ["url2"] }
+secrecy = { version = "0.10", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+url = { version = "2.5", features = ["serde"] }
+
+# Observability. Libraries emit through the `tracing` and `metrics` facades and never install a
+# subscriber or recorder; the binary does that once at startup through `smobot-core`.
+metrics = "0.24"
+# Only the scrape listener; push mode in `smobot-core` renders and sends with reqwest so
+# the final push happens on shutdown.
+metrics-exporter-prometheus = {
+  version = "0.18",
+  default-features = false,
+  features = ["http-listener"]
+}
+# `PrefixLayer` for the optional metric name prefix. Same release line as the exporter.
+metrics-util = { version = "0.20", default-features = false }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+
+# TLS: rustls everywhere, with the aws-lc-rs provider (the one rustls ships post-quantum key
+# exchange for, X25519MLKEM768) and the OS trust roots. Every network dependency below selects
+# that provider and disables defaults that would bring in ring, native-tls/OpenSSL or bundled
+# WebPKI roots. Check with `cargo tree --workspace -e features -i rustls`.
+reqwest = {
+  version = "0.13",
+  default-features = false,
+  features = ["http2", "json", "rustls"]
+}
+rustls = {
+  version = "0.23",
+  default-features = false,
+  features = ["aws-lc-rs", "prefer-post-quantum", "std", "tls12"]
+}
+
+# HTTP server. `http2` serves h2c alongside HTTP/1.1 on one port.
+axum = { version = "0.8", features = ["http2", "macros"] }
+# `Query` (serde_html_form: repeated keys deserialize into a `Vec`).
+axum-extra = {
+  version = "0.12",
+  default-features = false,
+  features = ["query"]
+}
+tower = { version = "0.5", features = ["util"] }
+tower-http = {
+  version = "0.7",
+  default-features = false,
+  features = [
+    "compression-gzip",
+    "compression-zstd",
+    "cors",
+    "request-id",
+    "timeout",
+    "trace",
+    "util",
+  ]
+}
+
+[workspace.lints.clippy]
+all = "warn"
+complexity = { level = "warn", priority = -1 }
+expect_used = "warn"
+print_stdout = "warn"
+unwrap_used = "warn"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+strip = "symbols"
+
+# Faster CI builds than the default dev profile: no incremental artifacts (no benefit on a fresh
+# checkout) and only line tables of debuginfo, enough for readable panic backtraces.
+[profile.ci]
+inherits = "dev"
+debug = "line-tables-only"
+strip = "debuginfo"
+incremental = false

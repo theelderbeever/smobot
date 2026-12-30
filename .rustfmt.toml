@@ -1,0 +1,4 @@
+# Run as `cargo +nightly fmt`: `imports_granularity` is unstable.
+edition = "2024"
+imports_granularity = "Crate"
+unstable_features = true

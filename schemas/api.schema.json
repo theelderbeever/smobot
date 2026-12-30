@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ApiSettings",
+  "description": "Settings for `smobot api`.",
+  "type": "object",
+  "properties": {
+    "api": {
+      "$ref": "#/$defs/ApiConfig"
+    },
+    "metrics": {
+      "description": "Omit to install no metrics recorder.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MetricsConfig"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "api"
+  ],
+  "$defs": {
+    "ApiConfig": {
+      "description": "The `[api]` table.",
+      "type": "object",
+      "properties": {
+        "bind": {
+          "type": "string"
+        },
+        "cors": {
+          "$ref": "#/$defs/CorsConfig"
+        },
+        "request_timeout": {
+          "description": "Requests running longer than this get `408`.",
+          "$ref": "#/$defs/NonZeroDuration"
+        }
+      },
+      "required": [
+        "bind",
+        "request_timeout"
+      ]
+    },
+    "CorsConfig": {
+      "description": "Cross-origin access. Empty `allowed_origins` allows none. The method and header defaults\ncover the routes the template ships with (JSON bodies, `Authorization`, `DELETE`).",
+      "type": "object",
+      "properties": {
+        "allowed_headers": {
+          "description": "Request headers a cross-origin request may send.",
+          "type": "array",
+          "default": [
+            "authorization",
+            "content-type"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "allowed_methods": {
+          "description": "Methods a cross-origin request may use.",
+          "type": "array",
+          "default": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "allowed_origins": {
+          "description": "Exact origins, e.g. `https://app.example.com`.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "MetricsConfig": {
+      "description": "The `[metrics]` table.",
+      "type": "object",
+      "properties": {
+        "gauge_idle_timeout": {
+          "description": "Stop exporting a gauge that hasn't been set for this long, e.g. `\"5m\"`, until it is set\nagain. Counters and histograms are kept. Omit to export the last value forever.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NonZeroDuration"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "labels": {
+          "description": "Labels added to every metric, e.g. `{ env = \"prod\" }`. A `service` label naming the\nbinary is added unless one is set here.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        },
+        "prefix": {
+          "description": "Optional prefix for every metric name: `prefix = \"smobot\"` turns\n`http_requests_total` into `smobot_http_requests_total`. Off by default: prefer\nfiltering on the `service` label, which keeps metric names (and dashboards) shared across\nservices.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NonEmptyString"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "description": "Serve `/metrics` for Prometheus to scrape.",
+          "type": "object",
+          "properties": {
+            "bind": {
+              "type": "string"
+            },
+            "mode": {
+              "type": "string",
+              "const": "scrape"
+            }
+          },
+          "required": [
+            "mode",
+            "bind"
+          ]
+        },
+        {
+          "description": "Push to a Prometheus push gateway on an interval.",
+          "type": "object",
+          "properties": {
+            "endpoint": {
+              "description": "Full push URL, e.g. `http://pushgateway:9091/metrics/job/smobot`.",
+              "type": "string",
+              "format": "uri"
+            },
+            "interval": {
+              "$ref": "#/$defs/NonZeroDuration"
+            },
+            "mode": {
+              "type": "string",
+              "const": "push"
+            }
+          },
+          "required": [
+            "mode",
+            "endpoint",
+            "interval"
+          ]
+        }
+      ]
+    },
+    "NonEmptyString": {
+      "type": "string",
+      "minLength": 1
+    },
+    "NonZeroDuration": {
+      "description": "A positive duration such as \"30s\", \"5m\" or \"250ms\".",
+      "type": "string"
+    }
+  }
+}
