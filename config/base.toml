@@ -3,14 +3,8 @@
 # Secrets come from the environment (SMOBOT__SECTION__KEY), never from these files.
 
 [metrics]
-mode = "scrape"
 bind = "127.0.0.1:9464"
 # Stop exporting temperatures this long after the Smobot goes quiet, e.g. when it is switched off.
 gauge_idle_timeout = "5m"
-# To push to a Pushgateway instead, replace `mode` and `bind` with:
-# mode = "push"
-# endpoint = "http://localhost:9091/metrics/job/smobot"
-# interval = "10s"
-
 # Every metric is labelled `service = "<binary name>"`. Optional name prefix:
 # prefix = "smobot"

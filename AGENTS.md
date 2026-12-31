@@ -1,7 +1,7 @@
 # smobot agent guidance
 
-`smobot` is a Rust workspace. See `docs/architecture.md` for how the crates fit
-together; every crate has its own `AGENTS.md` that extends this file.
+`smobot` is a single Rust crate: a library (`src/lib.rs`) and a thin binary (`src/main.rs`). See
+`docs/architecture.md` for how the modules fit together.
 
 ## Build and verification
 
@@ -9,7 +9,7 @@ together; every crate has its own `AGENTS.md` that extends this file.
   set or clear `RUSTC_WRAPPER`, `CARGO_HOME`, `CARGO_TARGET_DIR` or `PREK_HOME` to get around a
   sandbox; if a sandbox blocks a command, ask for permission to run that original command.
 - After code changes, run `prek run --all-files` (`just lint`). It runs the same checks as CI.
-- Run focused tests while iterating, and `cargo test --workspace` before handoff.
+- Run focused tests while iterating, and `cargo test` before handoff.
 - If a required check cannot run, report which check and why.
 
 ## Domain modeling
@@ -32,26 +32,23 @@ together; every crate has its own `AGENTS.md` that extends this file.
 - No magic values; put tunable settings in config with sensible defaults.
 - Comments short and to the point; public APIs get doctests.
 
-## TLS
+## Structure and errors
 
-- rustls is the only TLS implementation, everywhere, with the aws-lc-rs crypto provider and OS
-  trust roots. Post-quantum key exchange (X25519MLKEM768) is handled by rustls: it is on by
-  default through the `prefer-post-quantum` feature and only exists in the aws-lc-rs provider,
-  so never switch a crate to ring or another provider.
-- TLS features are set once, in the workspace `Cargo.toml`; disable dependency defaults that bring
-  in another provider or implementation. For reqwest use the `rustls` feature (aws-lc-rs +
-  platform verifier); for object_store use `aws-base` / `gcp-base` + `reqwest` + `aws-lc-rs`.
-- After adding or upgrading any network dependency, inspect
-  `cargo tree --workspace -e features -i rustls`: only `rustls/aws-lc-rs` may supply crypto. Do
-  not introduce `ring` as a rustls provider, `native-tls`, OpenSSL, or bundled WebPKI roots
-  (`cargo tree --workspace -e all -i <crate>` must find nothing). Check affected crates on their
-  own too, so feature unification cannot hide a missing provider.
-- Call `smobot_core::tls::install_default_provider()` at startup and in library client
-  constructors, so crates that use the process-wide provider get aws-lc-rs.
+- The binary (`main.rs`, `cli.rs`, `commands/`) only does startup wiring: parse the CLI, load
+  settings, install telemetry and metrics, run the library. `anyhow` is used there and nowhere else;
+  library modules return `thiserror` enums.
+- No `mod.rs` files.
+- The `/api` paths and the `Datapoint` field names are fixed by the Smobot firmware.
+- Error responses stay generic and never expose internals: build them with `ApiError`, which logs 5xx
+  errors once, where it is built. Use the extractors in `src/api/extract.rs` so rejections become
+  `ApiError`s.
+- Use `route_layer` for middleware that needs the matched route, so unmatched paths get no
+  per-route metrics label.
+- Tests that need a server bind `127.0.0.1:0` and read the port from `server.local_addr()`.
 
 ## Config
 
-- Settings load as: `-f` files in order (`.toml`, `.yaml`/`.yml` or `.json`, by extension), then `--env-file`, then `SMOBOT__`
+- Settings load as: built-in defaults (`config/*.toml`, compiled in), then `-f` files in order (`.toml`, `.yaml`/`.yml` or `.json`, by extension), then `--env-file`, then `SMOBOT__`
   environment variables (`__` separates nesting), then `--set key=value`.
 - Secrets come from the environment, never from committed files.
 - The repo's own config files are TOML (tombi formats and validates them against the generated
@@ -59,8 +56,3 @@ together; every crate has its own `AGENTS.md` that extends this file.
   the same `schemas/*.schema.json`.
 - After changing the shape of the configuration, regenerate the schemas (`just schema`) instead
   of editing them by hand.
-
-## Local vs production
-
-- Docker Compose is only for local development and tests. Never infer production configuration
-  from it.

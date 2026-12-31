@@ -8,7 +8,7 @@
       "$ref": "#/$defs/ApiConfig"
     },
     "metrics": {
-      "description": "Omit to install no metrics recorder.",
+      "description": "Defaults to the built-in `config/base.toml` table.",
       "anyOf": [
         {
           "$ref": "#/$defs/MetricsConfig"
@@ -30,9 +30,6 @@
         "bind": {
           "type": "string"
         },
-        "cors": {
-          "$ref": "#/$defs/CorsConfig"
-        },
         "request_timeout": {
           "description": "Requests running longer than this get `408`.",
           "$ref": "#/$defs/NonZeroDuration"
@@ -43,51 +40,16 @@
         "request_timeout"
       ]
     },
-    "CorsConfig": {
-      "description": "Cross-origin access. Empty `allowed_origins` allows none. The method and header defaults\ncover the routes the template ships with (JSON bodies, `Authorization`, `DELETE`).",
-      "type": "object",
-      "properties": {
-        "allowed_headers": {
-          "description": "Request headers a cross-origin request may send.",
-          "type": "array",
-          "default": [
-            "authorization",
-            "content-type"
-          ],
-          "items": {
-            "type": "string"
-          }
-        },
-        "allowed_methods": {
-          "description": "Methods a cross-origin request may use.",
-          "type": "array",
-          "default": [
-            "GET",
-            "POST",
-            "PUT",
-            "PATCH",
-            "DELETE"
-          ],
-          "items": {
-            "type": "string"
-          }
-        },
-        "allowed_origins": {
-          "description": "Exact origins, e.g. `https://app.example.com`.",
-          "type": "array",
-          "default": [],
-          "items": {
-            "type": "string"
-          }
-        }
-      }
-    },
     "MetricsConfig": {
       "description": "The `[metrics]` table.",
       "type": "object",
       "properties": {
+        "bind": {
+          "description": "Where to serve `/metrics` for Prometheus to scrape.",
+          "type": "string"
+        },
         "gauge_idle_timeout": {
-          "description": "Stop exporting a gauge that hasn't been set for this long, e.g. `\"5m\"`, until it is set\nagain. Counters and histograms are kept. Omit to export the last value forever.",
+          "description": "Stop exporting a gauge that hasn't been set for this long, e.g. `\"5m\"`, until it is set\nagain. Counters and histograms are kept. Built-in default: `\"5m\"`.",
           "anyOf": [
             {
               "$ref": "#/$defs/NonZeroDuration"
@@ -117,47 +79,8 @@
           ]
         }
       },
-      "oneOf": [
-        {
-          "description": "Serve `/metrics` for Prometheus to scrape.",
-          "type": "object",
-          "properties": {
-            "bind": {
-              "type": "string"
-            },
-            "mode": {
-              "type": "string",
-              "const": "scrape"
-            }
-          },
-          "required": [
-            "mode",
-            "bind"
-          ]
-        },
-        {
-          "description": "Push to a Prometheus push gateway on an interval.",
-          "type": "object",
-          "properties": {
-            "endpoint": {
-              "description": "Full push URL, e.g. `http://pushgateway:9091/metrics/job/smobot`.",
-              "type": "string",
-              "format": "uri"
-            },
-            "interval": {
-              "$ref": "#/$defs/NonZeroDuration"
-            },
-            "mode": {
-              "type": "string",
-              "const": "push"
-            }
-          },
-          "required": [
-            "mode",
-            "endpoint",
-            "interval"
-          ]
-        }
+      "required": [
+        "bind"
       ]
     },
     "NonEmptyString": {

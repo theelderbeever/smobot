@@ -21,6 +21,10 @@ Tools: Rust (pinned in `rust-toolchain.toml`) plus nightly for `rustfmt`, `just`
 See [docs/architecture.md](docs/architecture.md).
 
 ## Configuration
+
+A bare `smobot` runs the API (same as `smobot api`) with the settings in `config/`, which are
+compiled in as defaults. `-f` files, the environment and `--set` override them.
+
 `config/base.toml` holds settings shared by every command; `config/<command>.toml` layers on top.
 Any setting can be overridden with `SMOBOT__SECTION__KEY` environment variables or
 `--set section.key=value`. Secrets only ever come from the environment.

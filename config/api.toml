@@ -2,10 +2,3 @@
 # The Smobot posts to port 80, which needs root or `cap_net_bind_service`.
 bind = "0.0.0.0:80"
 request_timeout = "30s"
-
-[api.cors]
-# Add your browser app's origin, e.g. ["https://app.example.com"]. Methods and headers default
-# to GET/POST/PUT/PATCH/DELETE and authorization/content-type; list them here to change that.
-allowed_origins = []
-# allowed_methods = ["GET", "POST", "PUT", "PATCH", "DELETE"]
-# allowed_headers = ["authorization", "content-type"]

@@ -2,11 +2,7 @@ set dotenv-load := true
 
 # Run the test suite (no external services needed).
 test *FLAGS:
-    cargo test --workspace {{ FLAGS }}
-
-# Run the tests that need `just up`: database tests and containers.
-test-integration *FLAGS:
-    cargo test --workspace {{ FLAGS }} -- --include-ignored
+    cargo test {{ FLAGS }}
 
 # Format Rust (nightly rustfmt) and TOML.
 fmt:
@@ -19,7 +15,7 @@ lint:
 
 # Fast compile check of every target.
 check:
-    cargo check --workspace --all-targets
+    cargo check --all-targets
 
 # Regenerate the settings JSON schemas after changing a settings type. Never edit them by hand.
 schema:
